@@ -393,14 +393,14 @@
             // 5. 移除链接 [链接文本](链接地址) 和图片 ![图片描述](图片地址)
             plainText = plainText.replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1');
 
-            // 6. 移除引用符号 >
-            plainText = plainText.replace(/^>\s+/gm, '');
+            // 6. 移除引用符号 >（支持带缩进的引用）
+            plainText = plainText.replace(/^(\s*)>\s+/gm, '$1');
 
-            // 7. 移除列表符号
+            // 7. 移除列表符号（支持带缩进的列表）
             // 无序列表 * + -
-            plainText = plainText.replace(/^(\*|\+|\-)\s+/gm, '');
+            plainText = plainText.replace(/^(\s*)(\*|\+|\-)\s+/gm, '$1');
             // 有序列表 1. 2. 3.
-            plainText = plainText.replace(/^\d+\.\s+/gm, '');
+            plainText = plainText.replace(/^(\s*)\d+\.\s+/gm, '$1');
 
             // 8. 移除水平线 --- *** ___
             plainText = plainText.replace(/^[-*_]{3,}$/gm, '');
@@ -408,10 +408,10 @@
             // 9. 移除删除线 ~~文本~~
             plainText = plainText.replace(/~~([^~]+)~~/g, '$1');
 
-            // 10. 移除任务列表符号
-            plainText = plainText.replace(/^\s*\[-]\s+/gm, '');
-            plainText = plainText.replace(/^\s*\[x]\s+/gm, '');
-            plainText = plainText.replace(/^\s*\[X]\s+/gm, '');
+            // 10. 移除任务列表符号（支持带缩进的任务列表）
+            plainText = plainText.replace(/^(\s*)\[-]\s+/gm, '$1');
+            plainText = plainText.replace(/^(\s*)\[x]\s+/gm, '$1');
+            plainText = plainText.replace(/^(\s*)\[X]\s+/gm, '$1');
 
             // 11. 处理表格（移除管道符和分隔线）
             // 移除表格分隔线 |---| 等
