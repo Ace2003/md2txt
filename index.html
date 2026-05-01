@@ -271,6 +271,70 @@
             margin-top: 5px;
             text-align: right;
         }
+
+        /* 模态对话框样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal h3 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal p {
+            margin-bottom: 20px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .modal .btn {
+            padding: 10px 20px;
+        }
+
+        .manual-paste-area {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 1rem;
+            line-height: 1.6;
+            resize: vertical;
+            margin-bottom: 15px;
+        }
+
+        .manual-paste-area:focus {
+            outline: none;
+            border-color: #667eea;
+        }
     </style>
 </head>
 <body>
@@ -333,6 +397,46 @@
         </div>
     </div>
 
+    <!-- 粘贴模式选择对话框 -->
+    <div class="modal-overlay" id="pasteModeModal">
+        <div class="modal">
+            <h3>📋 粘贴选项</h3>
+            <p>请选择粘贴方式：</p>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" id="appendPasteBtn">
+                    <span>📝 追加到末尾</span>
+                </button>
+                <button class="btn btn-primary" id="replacePasteBtn">
+                    <span>🔄 替换当前内容</span>
+                </button>
+                <button class="btn btn-danger" id="cancelPasteBtn">
+                    <span>❌ 取消</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 手动粘贴对话框 -->
+    <div class="modal-overlay" id="manualPasteModal">
+        <div class="modal">
+            <h3>✍️ 手动粘贴</h3>
+            <p>由于浏览器权限限制，无法直接访问剪贴板。请在下方输入框中手动粘贴内容：</p>
+            <textarea class="manual-paste-area" id="manualPasteArea" placeholder="请在此处粘贴内容 (Ctrl+V)..."></textarea>
+            <p>选择粘贴方式：</p>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" id="manualAppendBtn">
+                    <span>📝 追加到末尾</span>
+                </button>
+                <button class="btn btn-primary" id="manualReplaceBtn">
+                    <span>🔄 替换当前内容</span>
+                </button>
+                <button class="btn btn-danger" id="manualCancelBtn">
+                    <span>❌ 取消</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // 获取DOM元素
         const inputArea = document.getElementById('inputArea');
@@ -345,6 +449,20 @@
         const statusMessage = document.getElementById('statusMessage');
         const inputCount = document.getElementById('inputCount');
         const outputCount = document.getElementById('outputCount');
+
+        // 模态对话框元素
+        const pasteModeModal = document.getElementById('pasteModeModal');
+        const manualPasteModal = document.getElementById('manualPasteModal');
+        const manualPasteArea = document.getElementById('manualPasteArea');
+        const appendPasteBtn = document.getElementById('appendPasteBtn');
+        const replacePasteBtn = document.getElementById('replacePasteBtn');
+        const cancelPasteBtn = document.getElementById('cancelPasteBtn');
+        const manualAppendBtn = document.getElementById('manualAppendBtn');
+        const manualReplaceBtn = document.getElementById('manualReplaceBtn');
+        const manualCancelBtn = document.getElementById('manualCancelBtn');
+
+        // 存储剪贴板内容（临时变量）
+        let clipboardText = '';
 
         // 显示状态消息
         function showStatus(message, type = 'info') {
@@ -361,6 +479,43 @@
         function updateCharCount() {
             inputCount.textContent = `字符数: ${inputArea.value.length}`;
             outputCount.textContent = `字符数: ${outputArea.value.length}`;
+        }
+
+        // 显示模态对话框
+        function showModal(modal) {
+            modal.style.display = 'flex';
+        }
+
+        // 隐藏模态对话框
+        function hideModal(modal) {
+            modal.style.display = 'none';
+        }
+
+        // 追加文本到输入区
+        function appendToInputArea(text) {
+            if (!text || text.trim() === '') {
+                return;
+            }
+
+            if (inputArea.value.length > 0) {
+                // 如果输入区已有内容，先换行
+                inputArea.value += '\n';
+            }
+            inputArea.value += text;
+            updateCharCount();
+            showStatus(`追加成功！添加了 ${text.length} 个字符`, 'success');
+        }
+
+        // 替换输入区内容
+        function replaceInputArea(text) {
+            if (!text || text.trim() === '') {
+                showStatus('剪贴板为空！', 'info');
+                return;
+            }
+
+            inputArea.value = text;
+            updateCharCount();
+            showStatus(`粘贴成功！共 ${text.length} 个字符`, 'success');
         }
 
         // Markdown转纯文本核心逻辑
@@ -444,18 +599,67 @@
         // 粘贴按钮点击事件
         pasteBtn.addEventListener('click', async function() {
             try {
+                // 检查是否有内容，如果有，询问是追加还是替换
                 const text = await navigator.clipboard.readText();
-                if (text) {
-                    inputArea.value = text;
-                    updateCharCount();
-                    showStatus('粘贴成功！', 'success');
+                clipboardText = text;
+
+                if (text && text.trim() !== '') {
+                    showModal(pasteModeModal);
                 } else {
                     showStatus('剪贴板为空！', 'info');
                 }
             } catch (err) {
-                showStatus('粘贴失败，请手动粘贴！', 'error');
                 console.error('粘贴错误:', err);
+                // 如果剪贴板API失败，显示手动粘贴对话框
+                showStatus('无法访问剪贴板，请使用手动粘贴', 'info');
+                showModal(manualPasteModal);
+                // 聚焦到手动粘贴输入框
+                setTimeout(() => {
+                    manualPasteArea.focus();
+                }, 100);
             }
+        });
+
+        // 粘贴模式选择对话框事件
+        appendPasteBtn.addEventListener('click', function() {
+            hideModal(pasteModeModal);
+            appendToInputArea(clipboardText);
+        });
+
+        replacePasteBtn.addEventListener('click', function() {
+            hideModal(pasteModeModal);
+            replaceInputArea(clipboardText);
+        });
+
+        cancelPasteBtn.addEventListener('click', function() {
+            hideModal(pasteModeModal);
+        });
+
+        // 手动粘贴对话框事件
+        manualAppendBtn.addEventListener('click', function() {
+            const text = manualPasteArea.value;
+            hideModal(manualPasteModal);
+            if (text && text.trim() !== '') {
+                appendToInputArea(text);
+            }
+            // 清空手动粘贴区域
+            manualPasteArea.value = '';
+        });
+
+        manualReplaceBtn.addEventListener('click', function() {
+            const text = manualPasteArea.value;
+            hideModal(manualPasteModal);
+            if (text && text.trim() !== '') {
+                replaceInputArea(text);
+            }
+            // 清空手动粘贴区域
+            manualPasteArea.value = '';
+        });
+
+        manualCancelBtn.addEventListener('click', function() {
+            hideModal(manualPasteModal);
+            // 清空手动粘贴区域
+            manualPasteArea.value = '';
         });
 
         // 清空按钮点击事件
